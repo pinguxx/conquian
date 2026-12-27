@@ -540,6 +540,15 @@
       }
     };
 
+    ws.onerror = () => {
+      showToast(
+        lang === 'es'
+          ? 'No se pudo conectar al servidor (WebSocket).'
+          : 'Could not connect to server (WebSocket).',
+        'error'
+      );
+    };
+
     ws.onclose = () => {
       // Do not wipe session; user can click Resume if dropped
     };
@@ -1464,7 +1473,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // Ambient floating decorations

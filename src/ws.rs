@@ -509,6 +509,14 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = ws_receiver.next().await {
             if let Message::Text(text) = msg {
+                if text.len() > 16_384 {
+                    send_event(
+                        &tx_clone,
+                        "action_error",
+                        json!({ "message": "Message too large" }),
+                    );
+                    continue;
+                }
                 let client_msg = match serde_json::from_str::<ClientMessage>(&text) {
                     Ok(m) => m,
                     Err(e) => {
@@ -534,10 +542,11 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                             }
                         }
 
-                        let clean_name = if player_name.trim().is_empty() {
+                        let trimmed_name = player_name.trim();
+                        let clean_name = if trimmed_name.is_empty() {
                             "Anfitrión".to_string()
                         } else {
-                            player_name.trim().to_string()
+                            trimmed_name.chars().take(24).collect()
                         };
                         let room_settings = settings.unwrap_or_default();
                         let room = Room::new(
@@ -581,10 +590,11 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                         let code = room_code.trim().to_uppercase();
                         let mut rooms = state_clone.rooms.write().await;
                         if let Some(room) = rooms.get_mut(&code) {
-                            let clean_name = if player_name.trim().is_empty() {
+                            let trimmed_name = player_name.trim();
+                            let clean_name = if trimmed_name.is_empty() {
                                 format!("Jugador {}", room.players.len() + 1)
                             } else {
-                                player_name.trim().to_string()
+                                trimmed_name.chars().take(24).collect()
                             };
                             match room.add_human_player(
                                 conn_id_clone.clone(),
@@ -865,13 +875,18 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                         emoji,
                         player_name,
                     } => {
+                        let clean_emoji: String = emoji.trim().chars().take(80).collect();
+                        let clean_sender: String = player_name.trim().chars().take(24).collect();
+                        if clean_emoji.is_empty() {
+                            continue;
+                        }
                         broadcast_event(
                             &state_clone,
                             &room_code,
                             "new_reaction",
                             json!({
-                                "emoji": emoji,
-                                "sender": player_name,
+                                "emoji": clean_emoji,
+                                "sender": if clean_sender.is_empty() { "Jugador".to_string() } else { clean_sender },
                                 "id": format!("{:x}", rand::random::<u64>())
                             }),
                         )

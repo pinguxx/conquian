@@ -2,8 +2,10 @@ mod cards;
 mod game;
 mod ws;
 
-use axum::extract::{State, WebSocketUpgrade};
-use axum::response::{IntoResponse, Json};
+use axum::extract::{Request, State, WebSocketUpgrade};
+use axum::http::{header, HeaderValue};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use axum::Router;
 use std::net::SocketAddr;
@@ -11,6 +13,24 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
 
 use crate::ws::{handle_ws_connection, AppState};
+
+async fn security_headers(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::X_FRAME_OPTIONS,
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    res
+}
 
 async fn health_check_api(State(state): State<AppState>) -> impl IntoResponse {
     let rooms_count = state.rooms.read().await.len();
@@ -26,7 +46,9 @@ async fn health_check_api(State(state): State<AppState>) -> impl IntoResponse {
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_ws_connection(socket, state))
+    ws.max_message_size(64 * 1024)
+        .max_frame_size(64 * 1024)
+        .on_upgrade(move |socket| handle_ws_connection(socket, state))
 }
 
 #[tokio::main]
@@ -50,6 +72,7 @@ async fn main() {
         .route("/ws", get(ws_handler))
         .fallback_service(ServeDir::new("public"))
         .layer(cors)
+        .layer(middleware::from_fn(security_headers))
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));

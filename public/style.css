@@ -5,8 +5,8 @@
   --color-sky-mex: #0284c7;
   --color-purple: #7e22ce;
   --color-cream: #fffbeb;
-  --font-serif: 'Playfair Display', Georgia, serif;
-  --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Georgia, "Times New Roman", Times, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 * {
@@ -1306,3 +1306,48 @@ body.theme-vintage {
 
 .toast.toast-error { border-left-color: #ef4444; }
 .toast.toast-success { border-left-color: #22c55e; }
+
+/* Keyboard Focus Visibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.playing-card:focus-visible,
+.rearrange-group-box:focus-visible,
+.table-meld-group:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+/* Mobile Touch & Auto-Zoom Prevention */
+@media (max-width: 768px) {
+  .form-control {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-particle,
+  .papel-flag,
+  .btn-action-obligado,
+  .table-meld-group.obligado-target,
+  .card-back-pile.clickable,
+  .screen.active,
+  .toast {
+    animation: none !important;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
