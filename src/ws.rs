@@ -43,6 +43,8 @@ pub enum ClientMessage {
         room_code: String,
         #[serde(rename = "playerName")]
         player_name: String,
+        #[serde(rename = "createIfMissing", default)]
+        create_if_missing: bool,
     },
     #[serde(rename = "update_settings")]
     UpdateSettings {
@@ -586,9 +588,50 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                     ClientMessage::JoinRoom {
                         room_code,
                         player_name,
+                        create_if_missing,
                     } => {
                         let code = room_code.trim().to_uppercase();
                         let mut rooms = state_clone.rooms.write().await;
+                        if !rooms.contains_key(&code)
+                            && create_if_missing
+                            && (4..=12).contains(&code.len())
+                            && code.chars().all(|c| c.is_ascii_alphanumeric())
+                        {
+                            let trimmed_name = player_name.trim();
+                            let clean_name = if trimmed_name.is_empty() {
+                                "Anfitrión".to_string()
+                            } else {
+                                trimmed_name.chars().take(24).collect()
+                            };
+                            let room = Room::new(
+                                code.clone(),
+                                conn_id_clone.clone(),
+                                clean_name,
+                                GameSettings::default(),
+                            );
+                            rooms.insert(code.clone(), room);
+                            drop(rooms);
+                            {
+                                let mut sockets = state_clone.sockets.write().await;
+                                sockets
+                                    .entry(code.clone())
+                                    .or_default()
+                                    .insert(conn_id_clone.clone(), tx_clone.clone());
+                            }
+                            current_room = Some(code.clone());
+                            current_player_id = Some(conn_id_clone.clone());
+                            send_event(
+                                &tx_clone,
+                                "room_created",
+                                json!({
+                                    "roomCode": code,
+                                    "playerId": conn_id_clone,
+                                    "isHost": true
+                                }),
+                            );
+                            broadcast_room_state(&state_clone, &code).await;
+                            continue;
+                        }
                         if let Some(room) = rooms.get_mut(&code) {
                             let trimmed_name = player_name.trim();
                             if !trimmed_name.is_empty() {

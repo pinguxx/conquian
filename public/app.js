@@ -1715,10 +1715,25 @@
 
     // Check URL ?room=CODE invite parameter
     const params = new URLSearchParams(window.location.search);
-    const inviteCode = params.get('room');
+    const inviteCode = (params.get('room') || '').trim().toUpperCase();
+    const urlPlayer = (params.get('player') || params.get('name') || '').trim();
+    const autoJoin = params.get('auto') === '1';
+    if (urlPlayer) {
+      if ($('join-name')) $('join-name').value = urlPlayer;
+      if ($('host-name')) $('host-name').value = urlPlayer;
+      playerName = urlPlayer;
+    }
     if (inviteCode) {
       $('tab-join').click();
-      $('join-code').value = inviteCode.toUpperCase();
+      $('join-code').value = inviteCode;
+      if (autoJoin) {
+        playerName = urlPlayer || playerName || 'Jugador';
+        sendWS('join_room', {
+          roomCode: inviteCode,
+          playerName,
+          createIfMissing: true
+        });
+      }
     }
 
     // Check saved session banner
