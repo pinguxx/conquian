@@ -591,6 +591,38 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                         let mut rooms = state_clone.rooms.write().await;
                         if let Some(room) = rooms.get_mut(&code) {
                             let trimmed_name = player_name.trim();
+                            if !trimmed_name.is_empty() {
+                                if let Some(existing) = room.players.values_mut().find(|p| {
+                                    !p.is_bot && p.name.eq_ignore_ascii_case(trimmed_name)
+                                }) {
+                                    existing.connected = true;
+                                    existing.conn_id = conn_id_clone.clone();
+                                    let existing_id = existing.id.clone();
+                                    let is_host = room.host_id == existing_id;
+                                    drop(rooms);
+                                    {
+                                        let mut sockets = state_clone.sockets.write().await;
+                                        sockets
+                                            .entry(code.clone())
+                                            .or_default()
+                                            .insert(existing_id.clone(), tx_clone.clone());
+                                    }
+                                    current_room = Some(code.clone());
+                                    current_player_id = Some(existing_id.clone());
+
+                                    send_event(
+                                        &tx_clone,
+                                        "joined_room",
+                                        json!({
+                                            "roomCode": code,
+                                            "playerId": existing_id,
+                                            "isHost": is_host
+                                        }),
+                                    );
+                                    broadcast_room_state(&state_clone, &code).await;
+                                    continue;
+                                }
+                            }
                             let clean_name = if trimmed_name.is_empty() {
                                 format!("Jugador {}", room.players.len() + 1)
                             } else {
